@@ -1,0 +1,36 @@
+:root{--ink:#eceae4;--dim:#9b978f;--line:rgba(236,234,228,.2);--glass:rgba(8,9,14,.74);--hot:#ffb46b;color-scheme:dark}
+html,body{height:100%;margin:0;overflow:hidden;background:#04050a;color:var(--ink);font:13px/1.45 system-ui,sans-serif}
+[hidden]{display:none!important}
+#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:none}
+header{position:fixed;left:16px;top:12px;pointer-events:none;text-shadow:0 1px 6px #000;max-width:calc(100% - 240px)}
+h1{margin:0;font:500 22px/1.2 Georgia,serif} header p{margin:2px 0 0;color:var(--dim);font-size:12px}
+#find{position:fixed;right:16px;top:14px}
+input,button{font:inherit;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:6px 12px}
+input{width:180px} button{cursor:pointer}
+button[aria-pressed=true]{border-color:var(--hot);color:var(--hot)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+#back{position:fixed;right:16px;top:54px}
+#card{position:fixed;left:16px;bottom:14px;width:min(340px,42%);max-height:calc(100% - 96px);box-sizing:border-box;overflow:auto;padding:12px;background:var(--glass);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px)}
+#card h2{margin:0;font:500 18px Georgia,serif} #card p{margin:6px 0} .dim{color:var(--dim)} .small{font-size:10.5px} .note{font-size:12px}
+.row{display:flex;gap:6px;flex-wrap:wrap} .row button{font-size:11.5px;padding:5px 10px}
+#about{position:fixed;right:16px;bottom:10px;max-width:min(320px,70%);text-align:right;font-size:10.5px;color:var(--dim)}
+#about[open]{background:var(--glass);border-radius:10px;padding:8px}
+#marks{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.mark{position:absolute;left:0;top:0;pointer-events:auto;background:none;border:0;padding:8px;display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:11px;text-shadow:0 1px 4px #000;border-radius:999px}
+.mark i{width:8px;height:8px;border:1.5px solid var(--c);border-radius:50%;flex:none}
+.mark span{opacity:0} .mark.label span,.mark:hover span,.mark:focus-visible span{opacity:1}
+#msg{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim);pointer-events:none;text-align:center;padding:24px}
+@media (max-width:560px){header{max-width:calc(100% - 32px)} #find{top:64px;left:16px;right:auto} #back{top:64px}
+  input{width:150px} #card{width:calc(100% - 20px);left:10px;bottom:34px;max-height:44%}}
+#bSkyHa{position:fixed;left:16px;top:66px}
+#gases button{display:flex;align-items:center;gap:6px} #gases i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+#gases button[aria-pressed=true]{border-color:var(--c);color:var(--ink)} #gases button[aria-pressed=false]{opacity:.55}
+#gasUI .row{margin:6px 0}
+@media (max-width:560px){#bSkyHa{top:106px}}
+#depth{position:fixed;right:16px;bottom:34px;width:256px;box-sizing:border-box;padding:10px 12px;background:var(--glass);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px)}
+#depth h3{margin:0;font:500 15px Georgia,serif} #depth p{margin:3px 0}
+#depth dl{display:grid;grid-template-columns:auto auto;gap:1px 6px;margin:6px 0;font-size:12px} #depth dt{color:var(--dim)} #depth dd{margin:0;text-align:right;white-space:nowrap}
+#dChart{width:100%;height:54px;display:block} #dAxis{display:flex;justify-content:space-between}
+#dBar{margin-top:8px;text-align:right;font-size:11px} #dBar i{display:block;margin-left:auto;height:6px;border:solid var(--ink);border-width:0 1.5px 1.5px}
+@media (max-width:760px){#depth{width:176px;right:8px;top:104px;bottom:auto;font-size:11px;padding:8px} #dChart,#dAxis,#dKind{display:none}}
+#starNames{position:fixed;inset:0;pointer-events:none;overflow:hidden} #starNames span{position:absolute;left:0;top:0;font-size:12px;white-space:nowrap;text-shadow:0 1px 4px #000,0 0 3px #000}

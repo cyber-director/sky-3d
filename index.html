@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sky in 3D</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="gl" tabindex="0" aria-label="Map of the sky. Drag to look around, scroll or pinch to zoom."></canvas>
+<div id="marks"></div>
+<div id="starNames"></div>
+<button id="bSkyHa" type="button" aria-pressed="false">Hydrogen gas</button>
+<header>
+  <h1 id="title">Sky in 3D</h1>
+  <p id="sub">Drag to look around. Tap an object to fly to it.</p>
+</header>
+<form id="find"><input id="q" list="names" placeholder="Find: Crab, Pillars…" aria-label="Find an object"><datalist id="names"></datalist></form>
+<button id="back" type="button" hidden>← Whole sky</button>
+<section id="card" hidden aria-live="polite">
+  <h2 id="cName"></h2>
+  <p id="cKind" class="dim"></p>
+  <p id="cDist"></p>
+  <div id="gasUI" hidden>
+    <div class="row" id="gases" role="group" aria-label="Gases shown"></div>
+    <div class="row" role="group" aria-label="Colours">
+      <button id="p_natural" type="button">Natural colours</button>
+      <button id="p_hubble" type="button">Hubble palette</button>
+      <button id="p_photo" type="button">Original</button>
+      <button id="p_jwst" type="button" hidden>JWST</button>
+    </div>
+    <p id="gasNote" class="dim small"></p>
+  </div>
+  <div id="viewUI" hidden>
+    <div class="row">
+      <button id="bFix" type="button" aria-pressed="false">Error-corrected</button>
+      <button id="bBars" type="button" aria-pressed="true">Error bars</button>
+      <button id="bBig" type="button" aria-pressed="false">Bars ×5</button>
+      <button id="bFlip" type="button" aria-pressed="false">Flip tilt</button>
+      <button id="bImg" type="button" aria-pressed="true">Picture</button>
+      <button id="bDepth" type="button" aria-pressed="false">Depth colours</button>
+      <button id="bTrue" type="button" aria-pressed="false">True depth</button>
+      <button id="bEarth" type="button">View from Earth</button>
+    </div>
+    <p id="cStar" class="note"></p>
+  </div>
+  <p id="cNote" class="note"></p>
+  <p id="cSrc" class="dim small"></p>
+</section>
+<aside id="depth" hidden aria-label="Depth analysis">
+  <h3>Depth analysis</h3>
+  <p id="dKind" class="dim small"></p>
+  <dl id="dRows"></dl>
+  <canvas id="dChart" width="232" height="54" role="img" aria-label="How much of the gas lies at each depth"></canvas>
+  <p id="dAxis" class="dim small"><span>← nearer</span><span>farther →</span></p>
+  <div id="dBar"><i></i><span></span></div>
+  <p id="dStretch" class="dim small"></p>
+</aside>
+<details id="about"><summary>Credits</summary>
+  <p>Whole sky: Mellinger optical panorama (Axel Mellinger). All-sky hydrogen: D. Finkbeiner's Hα composite. Gas filter images: Hubble (NASA, ESA, STScI), VPHAS+, SuperCOSMOS Hα Survey, Northern Sky Narrowband Survey. Famous pictures: official ESA/Hubble, ESA/Webb and ESO releases (CC BY 4.0, credit on each card; turned north-up and resized). Other photos: Digitized Sky Survey 2 and Pan-STARRS1. Survey data served by CDS Strasbourg. Catalogues: SIMBAD, OpenNGC (CC BY-SA 4.0). Distances and stars: ESA Gaia DR4. Drawn with three.js.</p>
+</details>
+<div id="msg">Loading the sky…</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
