@@ -8,6 +8,11 @@ Run locally: `python3 -m http.server`, then open the printed address.
 Hosting: any static host works. For GitHub Pages: push, then Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
 
 ## How much is measured
+**Nebulae with a map in `data/measured.json`** (made by `tools/measure.py`) show depth from Gaia DR4 central values: in
+each tile, the distance where the stars' dust dimming jumps. **All measurement errors are assumed to be zero.** Where
+those errors exceed the nebula's size, which is most of them, much of the relief is noise. It maps dust, not glowing gas.
+The table below describes the shapes used where there is no such map.
+
 Gaia star distances are measurements. Gas depth is not: it is an estimate or an illustration, and each card says which.
 
 | Objects | Shape |
@@ -24,6 +29,7 @@ Gaia star distances are measurements. Gas depth is not: it is an estimate or an 
 ## Layout
 - `index.html`, `style.css`, `app.js` (sky, fly-in, controls), `views.js` (3D shapes), `gas.js` (gas layers),
   `analysis.js` (depth panel), `vendor/` (three.js 0.170)
+- `404.html` page for missing addresses (GitHub Pages serves it)
 - `data/` object list, depth grids, star lists (`data/gaia/` is the raw Gaia selection behind each nebula field)
 - `img/` pictures
 - `tools/` the scripts that make `data/` and `img/`
@@ -36,12 +42,16 @@ not committed. Run in order:
 2. `python3 tools/probe.py` – which gas surveys cover each target
 3. `python3 tools/build_nebulae.py` – pictures, gas layers, depth and stars
 4. `python3 tools/build_sky.py` – whole-sky panorama and hydrogen map
+5. `python3 tools/measure.py` – depth maps from Gaia central values (errors assumed zero)
+6. `python3 tools/jwst.py` – Webb pictures warped onto each frame
+7. `python3 tools/weights.py` – relative gas strengths for "Natural colours"
 
 `tools/depth.py` redoes only depth and stars; `press.py`, `pillars_fits.py` and `cutout.py` are used by step 3.
 
 ## Gases
-Hydrogen (Hα), nitrogen (N II), oxygen (O III) and sulphur (S II). Each is brightened on its own, so compare shapes, not
-strengths. "Hubble palette" maps sulphur to red, hydrogen to green, oxygen to blue.
+Hydrogen (Hα), nitrogen (N II), oxygen (O III) and sulphur (S II). "Natural colours" mixes them at their relative strengths where
+one survey took them all. "Hubble palette" is SHO (sulphur red, hydrogen green, oxygen blue), or HOO where there is no
+sulphur; it is not offered without both hydrogen and oxygen.
 
 ## Distances
 Gaia DR4 (+0.046 mas zero point, tentative, arXiv:2612.30241) where a star lights or sits in the object. Published values

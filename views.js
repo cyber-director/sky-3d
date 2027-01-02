@@ -81,7 +81,7 @@ function glowRadius(map) {
 // A rounded shell: the picture curved towards us. Only the near side: a second copy behind would show as a mirror image.
 function filled(o, map) {
   const A = Math.min(1.15 * glowRadius(map), 0.85 * HALF), B = brightness(map.image, 200);
-  const mesh = sheet(200, map, (x, y) => [0.4 * A * Math.max(0, 1 - (x * x + y * y) / (1.44 * A * A)) ** 2 * (0.7 + 0.6 * B.at(x, y)), edge(x, y)], { solid: {} });
+  const mesh = sheet(200, map, (x, y) => [0.4 * A * Math.max(0, 1 - (x * x + y * y) / (1.44 * A * A)) ** 2 * (0.7 + 0.6 * B.at(x, y)) + 0.12 * HALF * B.at(x, y) * edge(x, y), edge(x, y)], { solid: {} });
   return { meshes: [mesh], overlay: true };
 }
 // Bright star-forming nebulae: one gently raised surface, brighter gas nearer. No overall bowl: from the side it reads as a dome.
@@ -96,7 +96,9 @@ function cutout(o, map, { sky, cut }, f) {
   const x = c.getContext('2d', { willReadFrequently: true }); x.filter = 'blur(2px)'; x.drawImage(cut.image, 0, 0, n, n);
   const d = x.getImageData(0, 0, n, n).data;
   const height = (px, py) => d[4 * (Math.round((HALF - py) / (2 * HALF) * (n - 1)) * n + Math.round((px + HALF) / (2 * HALF) * (n - 1)))] / 255;
-  const behind = sheet(2, sky, () => [Math.min(...f.z) - 0.08 * HALF, 1], { solid: {} });
+  // the sky behind the columns, raised by its own brightness: an illustration
+  const glow = brightness(sky.image, 200), far = Math.min(...f.z) - 0.18 * HALF;
+  const behind = sheet(200, sky, (px, py) => [far + 0.22 * HALF * glow.at(px, py) * edge(px, py), 1], { solid: {} });
   behind.userData.backdrop = true;
   const grid = (a, px, py) => a[Math.round((HALF - py) / (2 * HALF) * (f.n - 1)) * f.n + Math.round((px + HALF) / (2 * HALF) * (f.n - 1))];
   // a front and a back, meeting at the outline, so each column has some body

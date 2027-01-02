@@ -19,7 +19,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-of
 .mark{position:absolute;left:0;top:0;pointer-events:auto;background:none;border:0;padding:8px;display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:11px;text-shadow:0 1px 4px #000;border-radius:999px}
 .mark i{width:8px;height:8px;border:1.5px solid var(--c);border-radius:50%;flex:none}
 .mark span{opacity:0} .mark.label span,.mark:hover span,.mark:focus-visible span{opacity:1}
-#msg{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim);pointer-events:none;text-align:center;padding:24px}
 @media (max-width:560px){header{max-width:calc(100% - 32px)} #find{top:64px;left:16px;right:auto} #back{top:64px}
   input{width:150px} #card{width:calc(100% - 20px);left:10px;bottom:34px;max-height:44%}}
 #bSkyHa{position:fixed;left:16px;top:66px}
@@ -34,3 +33,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-of
 #dBar{margin-top:8px;text-align:right;font-size:11px} #dBar i{display:block;margin-left:auto;height:6px;border:solid var(--ink);border-width:0 1.5px 1.5px}
 @media (max-width:760px){#depth{width:176px;right:8px;top:104px;bottom:auto;font-size:11px;padding:8px} #dChart,#dAxis,#dKind{display:none}}
 #starNames{position:fixed;inset:0;pointer-events:none;overflow:hidden} #starNames span{position:absolute;left:0;top:0;font-size:12px;white-space:nowrap;text-shadow:0 1px 4px #000,0 0 3px #000}
+
+.skel i{display:block;height:11px;margin:8px 0;border-radius:6px;background:linear-gradient(90deg,#1a1c26 25%,#2b2e3d 45%,#1a1c26 65%);background-size:300% 100%;animation:shimmer 1.4s linear infinite}
+.skel i.short{width:55%} .skel i.block{height:54px}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
+#depth.waiting>:not(h3,.skel){display:none}
+#gasUI.busy .row button[aria-pressed=true]{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.skel i,#gasUI.busy .row button{animation:none}}

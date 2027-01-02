@@ -15,7 +15,8 @@ PRESS = {"Pillars of Creation": ("hubble", "heic1501a"), "Mystic Mountain": ("hu
          "M43": ("hubble", "heic0601a"), "Lagoon Nebula": ("eso", "eso0936a"),
          "Omega Nebula": ("eso", "eso0925a"), "Trifid Nebula": ("eso", "eso0930a"),
          "Crab Nebula": ("hubble", "heic0515a"), "Ring Nebula": ("hubble", "heic1310a"), "Eagle Nebula": ("eso", "eso0926a"),
-         "Horsehead Nebula": ("eso", "eso0202a"), "Bubble Nebula": ("hubble", "heic1608a"), "Helix Nebula": ("eso", "eso0907a")}
+         "Horsehead Nebula": ("eso", "eso0202a"), "Bubble Nebula": ("hubble", "heic1608a"), "Helix Nebula": ("eso", "eso0907a"),
+         "Eskimo Nebula": ("hubble", "heic9910a"), "Southern Ring": ("hubble", "opo9839a")}
 CROP = {"M43": (83.880, -5.268, 0.17)}           # cut this view (ra, dec, degrees) out of a bigger release
 # releases whose red, green and blue are each one gas filter
 SPLIT = {"Pillars of Creation": {"ha": 1, "oiii": 2, "sii": 0}, "Mystic Mountain": {"ha": 1, "oiii": 2, "sii": 0}}
@@ -31,7 +32,11 @@ def _get(url):
 
 
 def info(name):
-    site, ident = PRESS[name]
+    return read_page(*PRESS[name])
+
+
+def read_page(site, ident):
+    """Position, field of view, orientation and credit of one release page."""
     path = os.path.join(CACHE, ident + ".json")
     os.makedirs(CACHE, exist_ok=True)
     if not os.path.exists(path):
@@ -58,10 +63,13 @@ def frame(name):
 
 
 def source(name):
-    site, ident = PRESS[name]
+    return fetch(*PRESS[name])
+
+
+def fetch(site, ident):
     path = os.path.join(CACHE, ident + ".jpg")
     if not os.path.exists(path):
-        info(name)
+        read_page(site, ident)
         try:
             b = _get(SITES[site][1].format("publicationjpg", ident))
         except urllib.error.HTTPError:                      # some releases only have the full-size file
@@ -74,7 +82,12 @@ def source(name):
 
 def place(name, pic, size=SIZE):
     """Resample any picture on the release's own pixel grid into the north-up square. Outside it is black."""
-    i, (ra, dec, fov) = info(name), frame(name)
+    return warp(info(name), frame(name), pic, size)
+
+
+def warp(i, square, pic, size):
+    """Warp a picture with the position, scale and rotation of i into the north-up square (ra, dec, fov)."""
+    ra, dec, fov = square
     out = fov * 60 / size                                    # arcmin per output pixel
     k = min(1.0, (i["w"] / pic.width) / out * 1.2)           # shrink first, so detail does not alias
     if k < 1:

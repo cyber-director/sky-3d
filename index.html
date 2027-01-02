@@ -5,6 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sky in 3D</title>
 <link rel="icon" href="data:,">
+<!-- the loading page is styled here, so it shows before anything else has arrived -->
+<style>
+  body{margin:0;background:#04050a;color:#eceae4;font:13px/1.45 system-ui,sans-serif}
+  #msg{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#04050a}
+  #msg[hidden]{display:none}
+  #msg h2{margin:0;font:500 30px/1.2 Georgia,serif}
+  #msg p{margin:0;color:#9b978f}
+  #msg .orbit{width:64px;height:64px;border:1px solid #eceae433;border-radius:50%;position:relative;animation:spin 2.4s linear infinite}
+  #msg .orbit::before{content:"";position:absolute;left:28px;top:-4px;width:8px;height:8px;border-radius:50%;background:#ffb46b}
+  #msg .orbit::after{content:"";position:absolute;inset:24px;border-radius:50%;background:#ff8fa6;box-shadow:0 0 18px 6px #ff8fa655}
+  #msg .bar{width:min(260px,70vw);height:3px;border-radius:3px;background:#eceae41f;overflow:hidden}
+  #msg .bar i{display:block;height:100%;width:15%;background:#ffb46b;transition:width .5s}
+  #msg button{font:inherit;color:#eceae4;background:none;border:1px solid #eceae455;border-radius:999px;padding:7px 16px;cursor:pointer}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){#msg .orbit{animation:none}}
+</style>
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
@@ -23,6 +39,7 @@
   <h2 id="cName"></h2>
   <p id="cKind" class="dim"></p>
   <p id="cDist"></p>
+  <div id="cSkel" class="skel" hidden aria-label="Loading"><i></i><i></i><i class="short"></i><i class="block"></i></div>
   <div id="gasUI" hidden>
     <div class="row" id="gases" role="group" aria-label="Gases shown"></div>
     <div class="row" role="group" aria-label="Colours">
@@ -51,6 +68,7 @@
 </section>
 <aside id="depth" hidden aria-label="Depth analysis">
   <h3>Depth analysis</h3>
+  <div id="dSkel" class="skel" hidden aria-label="Loading"><i></i><i></i><i></i><i class="block"></i><i class="short"></i></div>
   <p id="dKind" class="dim small"></p>
   <dl id="dRows"></dl>
   <canvas id="dChart" width="232" height="54" role="img" aria-label="How much of the gas lies at each depth"></canvas>
@@ -61,7 +79,19 @@
 <details id="about"><summary>Credits</summary>
   <p>Whole sky: Mellinger optical panorama (Axel Mellinger). All-sky hydrogen: D. Finkbeiner's Hα composite. Gas filter images: Hubble (NASA, ESA, STScI), VPHAS+, SuperCOSMOS Hα Survey, Northern Sky Narrowband Survey. Famous pictures: official ESA/Hubble, ESA/Webb and ESO releases (CC BY 4.0, credit on each card; turned north-up and resized). Other photos: Digitized Sky Survey 2 and Pan-STARRS1. Survey data served by CDS Strasbourg. Catalogues: SIMBAD, OpenNGC (CC BY-SA 4.0). Distances and stars: ESA Gaia DR4. Drawn with three.js.</p>
 </details>
-<div id="msg">Loading the sky…</div>
-<script type="module" src="app.js"></script>
+<div id="msg" role="status">
+  <div class="orbit" aria-hidden="true"></div>
+  <h2>Sky in 3D</h2>
+  <p id="msgText">Loading the 3D engine…</p>
+  <div class="bar" aria-hidden="true"><i id="msgBar"></i></div>
+  <button id="msgRetry" type="button" hidden onclick="location.reload()">Try again</button>
+  <noscript><p>This page needs JavaScript.</p></noscript>
+</div>
+<script>
+  // shows progress, and says so if something fails to arrive
+  window.loading = (share, text) => { msgBar.style.width = share + '%'; msgText.textContent = text; };
+  window.loadFailed = why => { msgText.textContent = 'The sky could not be loaded. ' + why; msgRetry.hidden = false; };
+</script>
+<script type="module" src="app.js" onerror="loadFailed('Check your connection.')"></script>
 </body>
 </html>

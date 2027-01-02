@@ -15,7 +15,8 @@ def fetch(hips, w, fmt):
 
 big = Image.open(io.BytesIO(fetch("CDS/P/Mellinger/color", 8192, "jpg"))).convert("RGB")
 big.save(B.ROOT + "/img/sky.jpg", quality=92)
-big.resize((4096, 2048), Image.LANCZOS).save(B.ROOT + "/img/sky_4k.jpg", quality=92)
+big.resize((4096, 2048), Image.LANCZOS).save(B.ROOT + "/img/sky_4k.jpg", quality=92, progressive=True)
+big.resize((1024, 512), Image.LANCZOS).save(B.ROOT + "/img/sky_1k.jpg", quality=80)   # shown while the others load
 ha = fits.open(io.BytesIO(fetch("CDS/P/Finkbeiner", 2048, "fits")))[0].data.astype(np.float32)
 ha = np.nan_to_num(ha)
 lo, hi = np.percentile(ha, [40, 99.7])

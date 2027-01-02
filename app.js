@@ -1,7 +1,7 @@
 // Sky in 3D. Two scenes: the sky seen from Earth (camera at the origin) and a local scene around one object (units: parsecs).
 import * as THREE from 'three';
 import { build, HALF } from './views.js';
-import { gasPicture, GAS } from './gas.js';
+import { gasPicture, GAS, hubbleMix, chipColour, VERSION } from './gas.js';
 import { summarise, drawChart, scaleBar, lyShort } from './analysis.js';
 
 const $ = id => document.getElementById(id);
@@ -55,7 +55,7 @@ function patch(o, canvas) {                  // sharp close-up laid on the sky w
 
 // ---------------- state ----------------
 const S = { mode: 'sky', yaw: 84 * DEG, pitch: 5 * DEG, fov: HOME_FOV, fly: null, sel: null };
-let objects = [];
+let objects = [], measured = {}, measuredIn;      // depth maps from Gaia central values (tools/measure.py)
 const view = { ra: () => ((S.yaw / DEG) % 360 + 360) % 360, dec: () => S.pitch / DEG };
 
 function flyTo(ra, dec, fov, secs, done) {
@@ -92,15 +92,17 @@ async function select(o) {
   S.sel = o; S.mode = 'object'; card(o); $('back').hidden = false; $('q').blur(); $('bSkyHa').hidden = true; $('gasUI').hidden = true;
   $('title').textContent = o.common || o.name; $('sub').textContent = '';
   const end = 2 * Math.atan(Math.tan(o.fov * DEG / 2) / Math.min(1, innerWidth / innerHeight)) / DEG;
-  const cut = o.view === 'cut';
-  const loaded = Promise.all([gasPicture(o), o.view === 'stars' ? fetch(`data/stars/${o.name}.json`).then(ok)
+  const cut = o.view === 'cut', first = !Object.keys(o.gases || {}).length || (o.start === 'photo' && o.photo !== false) ? 'photo' : 'natural';
+  skeleton(true);
+  const loaded = Promise.all([gasPicture(o, first), o.view === 'stars' ? fetch(`data/stars/${o.name}.json`).then(ok)
     : o.field ? fetch(`data/depth/${o.file}.json`, { cache: 'no-cache' }).then(ok) : null,
-    cut ? gasPicture({ ...o, file: o.file + '_sky' }) : null, cut ? new THREE.TextureLoader().loadAsync(`img/${o.file}_cut.png`) : null])
+    cut ? gasPicture({ ...o, file: o.file + '_sky' }, first) : null, cut ? texture(`img/${o.file}_cut.png?v=${VERSION}`) : null])
     .then(all => { if (S.sel === o) patch(o, all[0].canvas); return all; });
   loaded.catch(() => {});
   flyTo(o.ra, o.dec, end, 2.4, async () => {
     try {
       let [pic, data, behind, mask] = await loaded;
+      await measuredIn;
       if (o.view === 'stars') {                                              // just the named bright stars
         const main = data.stars.filter(s => s[10]);
         if (main.length > 4) data = { meta: { ...data.meta, main: true, median_err: main.map(s => s[4]).sort((a, b) => a - b)[main.length >> 1] }, stars: main };   // bright stars are measured less sharply
@@ -109,17 +111,20 @@ async function select(o) {
       const map = new THREE.CanvasTexture(pic.canvas);
       const cover = k => o.gases[k].cover, full = pic.keys.filter(k => cover(k) >= 0.7);
       G.pic = pic; G.map = map; G.on = new Set(full.length ? full : pic.keys);
-      G.palette = o.start === 'photo' && o.photo !== false ? 'photo' : 'natural';
-      pic.paint(G.on, G.palette); behind?.paint(G.on, G.palette);
+      G.palette = first;
+      if (first === 'natural') await Promise.all([pic.paint(G.on, first), behind?.paint(G.on, first)]);
+      if (S.sel !== o || S.mode !== 'object') return;
       G.behind = behind; G.sky = behind && new THREE.CanvasTexture(behind.canvas);
-      enterView(o, build(o, map, data, behind && { sky: G.sky, cut: mask }));
-      gasUI();
-    } catch (e) { console.error(e); if (S.sel === o) $('cNote').textContent = 'The 3D view could not be loaded.'; }
+      const m = o.view !== 'cut' && data?.scale && measured[o.file];       // the Pillars keep their traced columns
+      if (m) data = { ...data, n: m.n, z: m.z.map(v => v * data.scale), lit: null, bulge: null, note: null, measured: m };
+      enterView(o, build(m ? { ...o, view: 'surface' } : o, map, data, behind && { sky: G.sky, cut: mask }));
+      skeleton(false); gasUI();
+    } catch (e) { console.error(e); if (S.sel === o) { skeleton(false); $('cNote').textContent = 'The 3D view could not be loaded. Check your connection and select it again.'; } }
   });
 }
 function home() {
   if (!S.sel) return;
-  leaveView();
+  leaveView(); skeleton(false);
   S.mode = 'sky'; S.sel = null; for (const p of patches.values()) p.want = 0;
   $('card').hidden = true; $('back').hidden = true; $('title').textContent = 'Sky in 3D'; $('sub').textContent = 'Drag to look around. Tap an object to fly to it.';
   $('bSkyHa').hidden = false;
@@ -128,16 +133,30 @@ function home() {
 
 // ---------------- gases ----------------
 const G = { pic: null, map: null, behind: null, sky: null, on: new Set(), palette: 'natural' };
-function repaint() {
-  G.pic.paint(G.on, G.palette); G.map.needsUpdate = true;
-  if (G.behind) { G.behind.paint(G.on, G.palette); G.sky.needsUpdate = true; } patch(S.sel, G.pic.canvas); gasUI();     // the close-up on the sky follows
+async function repaint() {
+  const o = S.sel, { pic, map, behind, sky, palette } = G, on = new Set(G.on);
+  gasUI(); $('gasUI').classList.add('busy');
+  try {
+    const done = await Promise.all([pic.paint(on, palette), behind?.paint(on, palette)]);
+    if (S.sel !== o || done[0] === false) return;
+    map.needsUpdate = true; if (behind) sky.needsUpdate = true;
+    patch(o, pic.canvas);                                  // the close-up on the sky follows
+  } catch (e) { console.error(e); $('gasNote').textContent = 'That picture could not be loaded. Check your connection and try again.'; }
+  $('gasUI').classList.remove('busy');
+}
+function skeleton(on) {
+  $('cSkel').hidden = !on; $('dSkel').hidden = !on;
+  if (on) { $('depth').hidden = false; $('depth').classList.add('waiting'); } else $('depth').classList.remove('waiting');
+  if (!on && !V) $('depth').hidden = true;
 }
 function gasUI() {
-  const keys = G.pic.keys, box = $('gases');
-  $('gasUI').hidden = !keys.length;
+  const keys = G.pic.keys, box = $('gases'), mix = hubbleMix(keys);
+  $('gasUI').hidden = !keys.length && !S.sel.jwst;
+  $('p_natural').hidden = !keys.length; $('p_hubble').hidden = !mix;
+  if (mix) $('p_hubble').textContent = `Hubble palette (${mix.name})`;
   box.replaceChildren(...keys.map(k => {
     const picture = G.palette === 'photo' || G.palette === 'jwst';
-    const b = document.createElement('button'), on = !picture && G.on.has(k), c = GAS[k][G.palette === 'hubble' ? 'hubble' : 'natural'];
+    const b = document.createElement('button'), on = !picture && G.on.has(k), c = chipColour(k, G.palette, keys);
     b.type = 'button'; b.dataset.gas = k; b.setAttribute('aria-pressed', on); b.style.setProperty('--c', `rgb(${c})`);
     b.append(document.createElement('i'), `${GAS[k].label} ${GAS[k].symbol}`);
     b.onclick = () => { if (picture) { G.palette = 'natural'; G.on = new Set([k]); } else G.on.has(k) ? G.on.delete(k) : G.on.add(k); repaint(); };
@@ -148,7 +167,8 @@ function gasUI() {
   const source = s => s === 'release' ? 'the colour channels of the release' : s.includes('HST') ? 'Hubble' : s.includes('NSNS') ? 'the Northern Sky Narrowband Survey' : s.includes('SHS') ? 'the SuperCOSMOS Hα Survey' : 'VPHAS+';
   const surveys = [...new Set(keys.map(k => source(S.sel.gases[k].survey)))];
   const partial = keys.filter(k => S.sel.gases[k].cover < 0.9 && S.sel.gases[k].survey !== 'release').map(k => GAS[k].label.toLowerCase());
-  $('gasNote').textContent = keys.length ? `Filter pictures from ${surveys.join(' and ')}. Each gas is brightened on its own, so compare shapes, not strengths.`
+  $('gasNote').textContent = G.palette === 'jwst' ? `Infrared picture from JWST. ${S.sel.jwstCredit ? S.sel.jwstCredit + '. Where Webb did not look, the usual photo shows through, dimmed.' : ''}`
+    : G.palette === 'photo' ? '' : keys.length ? `Filter pictures from ${surveys.join(' and ')}. ${G.palette === 'hubble' ? 'One filter per colour, each brightened on its own.' : 'Gases are mixed at their relative strengths where one survey took them all.'}`
     + (partial.length ? ` Data for ${partial.join(', ')} covers only part of the frame.` : '') : '';
 }
 for (const p of ['natural', 'hubble', 'photo', 'jwst']) $('p_' + p).onclick = () => { G.palette = p; if (p !== 'photo' && p !== 'jwst' && !G.on.size) G.on = new Set(G.pic.keys); repaint(); };
@@ -160,16 +180,18 @@ let V = null;
 const NOTE = {
   disc: ['Modelled shape', 'The galaxy is drawn as a thin flat disc, tilted as its outline suggests. The outline cannot say which edge is nearer, so try flipping it. Stars in front of the galaxy get tilted with it.'],
   filled: ['Modelled shape', 'Drawn as a rounded shell of gas, the sort a dying or exploded star throws off: only the near side is drawn. The depth is a model, not a measurement.'],
-  cut: ['Estimated shape', 'Columns cut out along a hand-traced outline. Depth from brightness: a lit rim glows brighter the nearer it is to the lighting stars, and the dark sides we see put the columns in front of them. An estimate, not a measurement.'],
+  cut: ['Estimated shape', 'Columns cut out along a hand-traced outline. Depth from brightness: a lit rim glows brighter the nearer it is to the lighting stars, and the dark sides we see put the columns in front of them. An estimate, not a measurement. The sky behind is raised by its brightness, as an illustration.'],
   surface: ['Estimated shape', 'Depth from brightness: gas nearer the lighting star glows brighter, which gives each point its distance from that star. Except for Orion, the overall scale of the depth is assumed. An estimate, not a measurement.'],
   relief: ['Modelled shape', 'Drawn as one surface with brighter gas raised. Depth here is an illustration worked out from the picture, not a measurement.'],
 };
 function viewText() {
-  const o = S.sel, k = o.view, m = V.data?.meta;
+  const o = S.sel, map3d = V.data?.measured, k = map3d ? 'surface' : o.view, m = V.data?.meta;
   let note, label;
   if (k !== 'stars') {
     [label, note] = NOTE[k];
     if (V.data?.note) { label = 'Modelled shape'; note = V.data.note; }
+    if (map3d) { label = 'Gaia central values, errors assumed zero';
+      note = `The picture is split into ${map3d.k} × ${map3d.k} tiles. Each tile sits at the distance where the dust dimming of its stars jumps, taking all ${map3d.stars.toLocaleString('en-US')} stars’ values as exact. <b>All measurement errors are assumed to be zero</b>, so much of the relief may be noise. It traces dust, not the glowing gas.`; }
     if (o.field) note += ' Gaia stars are drawn with error lines: blue in front, yellow level with the nebula, red behind, their depth squeezed to fit.';
   } else {
     label = 'Measured by Gaia';
@@ -205,20 +227,23 @@ function analyse(o, v) {
   V.analysis = a; $('depth').hidden = !a;
   if (!a) return;
   // shallow shapes are stretched until they can be seen; the factor is always shown
-  V.exaggerate = stars ? 1 : Math.max(1, Math.min(4, 0.6 * HALF / Math.max(a.thick / unit, 1e-3)));
+  // measured maps can be far deeper than wide: those are squeezed to fit, by a factor that is shown too
+  V.exaggerate = stars ? 1 : Math.max(v.data?.measured ? 0 : 1, Math.min(4, 0.6 * HALF / Math.max(a.thick / unit, 1e-3)));
+  if (v.data?.measured) C.stretch = V.exaggerate;
   if (!stars) { V.zn = a.near / unit; V.zf = a.far / unit; V.mid = ['disc', 'cloud'].includes(o.view) ? 0 : (a.near + a.far) / 2 / unit; }
-  const kind = stars ? 'Measured by Gaia. Measurement errors add to the spread.' : (o.view === 'surface' && !v.data.note) || o.view === 'cut'
+  const kind = stars ? 'Measured by Gaia. Measurement errors add to the spread.' : v.data?.measured
+    ? 'From Gaia central values. All measurement errors assumed zero.' : (o.view === 'surface' && !v.data.note) || o.view === 'cut'
     ? 'Estimated from brightness and stars. Not a measurement.' : 'From a shape model, for illustration only. Not a measurement.';
   const count = c => v.data?.stars?.filter(s => s[5] === c).length;
   const span = i => { const q = v.data.stars.map(s => s[i]); return Math.max(...q) - Math.min(...q); };
   const width = stars ? o.dist * Math.max(span(0), span(1)) : o.dist * o.fov * DEG;
-  const rows = [['Near side', `${lyShort(a.front)} closer`], ['Far side', `${lyShort(a.back)} farther`], [stars ? 'Depth' : 'Gas depth', lyShort(a.thick)],
+  const rows = [['Near side', `${lyShort(a.front)} closer`], ['Far side', `${lyShort(a.back)} farther`], [stars ? 'Depth' : v.data?.measured ? 'Dust depth' : 'Gas depth', lyShort(a.thick)],
     ['Width', lyShort(width)], ['Depth ÷ width', (a.thick / width).toFixed(2)]];
   if (o.field && v.data?.stars) rows.push(['Stars front / level / behind', `${count(-1)} / ${count(0)} / ${count(1)}`]);
   $('dKind').textContent = kind;
   $('dRows').replaceChildren(...rows.flatMap(([k, val]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; d.textContent = val; return [t, d]; }));
   drawChart($('dChart'), a);
-  $('cDist').innerHTML = `<b>${lyShort(a.thick)}</b> deep: the near side is ${lyShort(a.front)} closer than the middle, the far side ${lyShort(a.back)} farther.<br><span class="dim">Middle is ${lyText(o.dist)} from us.</span>`;
+  $('cDist').innerHTML = `<b>${lyShort(a.thick)}</b> deep: the near side is ${lyShort(a.front)} closer than the middle, the far side ${lyShort(a.back)} farther.<br><span class="dim">Middle is ${lyText(v.data?.measured?.dist ?? o.dist)} from us.${v.data?.measured ? ' Errors assumed zero.' : ''}</span>`;
 }
 function leaveView() {
   if (!V) return;
@@ -252,7 +277,8 @@ function stepView(dt) {
   if (V.analysis) {
     scaleBar($('dBar').firstElementChild, $('dBar').lastElementChild, innerHeight * cam.zoom / (2 * Math.tan(22.5 * DEG) * C.dist) / pcPerUnit(S.sel) * (S.sel.view === 'stars' ? pcPerUnit(S.sel) * V.unitsPerPc : 1));
     $('dStretch').textContent = S.sel.view === 'stars' ? (V.squeeze > 1.2 ? `Depth drawn squeezed ${Number(V.squeeze.toPrecision(2))}×.` : 'Depth drawn to scale.')
-      : want > 1.05 ? `Depth drawn stretched ${Number(want.toPrecision(2))}× so it can be seen.` : 'Depth drawn to true scale.';
+      : want > 1.05 ? `Depth drawn stretched ${Number(want.toPrecision(2))}× so it can be seen.`
+      : want < 0.95 ? `Depth drawn squeezed ${Number((1 / want).toPrecision(2))}× to fit the screen.` : 'Depth drawn to true scale.';
   }
   // the object sits in the middle of the screen, shrunk a little if the side panels would cover much of it
   const box = $('card').getBoundingClientRect(), stacked = innerWidth < 560, ease = k((C.t - 0.2) / 1.6);
@@ -364,10 +390,15 @@ function frame(now) {
 const ok = r => { if (!r.ok) throw new Error(`${r.url}: ${r.status}`); return r.json(); };
 (async () => {
   try {
+    loading(45, 'Loading the object list and the sky…');
     resize();
     const small = renderer.capabilities.maxTextureSize < 8192 || Math.min(screen.width, screen.height) < 700;
-    [objects, skyMat.uniforms.map.value] = await Promise.all([fetch('data/objects.json').then(ok), texture(small ? 'img/sky_4k.jpg' : 'img/sky.jpg')]);
-    skyMat.uniforms.map.value.minFilter = THREE.LinearFilter; skyMat.uniforms.map.value.generateMipmaps = false;
+    const skyFrom = async src => { const t = await texture(`${src}?v=${VERSION}`); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; };
+    measuredIn = fetch('data/measured.json', { cache: 'no-cache' }).then(ok).then(m => { measured = m; }).catch(() => {});
+    // a small preview of the sky first, then sharper ones as they arrive
+    [objects, skyMat.uniforms.map.value] = await Promise.all([fetch('data/objects.json').then(ok), skyFrom('img/sky_1k.jpg')]);
+    loading(100, 'Ready');
+    (async () => { for (const src of small ? ['img/sky_4k.jpg'] : ['img/sky_4k.jpg', 'img/sky.jpg']) { const t = await skyFrom(src); skyMat.uniforms.map.value.dispose(); skyMat.uniforms.map.value = t; } })().catch(e => console.warn(e));
     for (const o of objects) {
       o.v = dirOf(o.ra, o.dec);
       o.el = document.createElement('button'); o.el.type = 'button'; o.el.className = 'mark'; o.el.style.setProperty('--c', KIND[o.kind][1]);
@@ -377,5 +408,5 @@ const ok = r => { if (!r.ok) throw new Error(`${r.url}: ${r.status}`); return r.
     }
     $('msg').hidden = true; renderer.setAnimationLoop(frame);
     window.__app = { S, C, G, select, home, find, objects, renderer, ready: true };
-  } catch (err) { console.error(err); $('msg').textContent = 'The sky could not be loaded: ' + err.message; }
+  } catch (err) { console.error(err); loadFailed(err.message); }
 })();
